@@ -183,7 +183,7 @@
   <summary>Substitution table</summary>
   <div class="panel">
     <textarea id="subs" autocapitalize="off" autocorrect="off" spellcheck="false" style="min-height:110px"></textarea>
-    <p class="subs-note">One rule per line: <code>\old =&gt; \new</code>. Saved on this device. Every new Craft quirk you meet becomes a permanent rule here.</p>
+    <p class="subs-note">One rule per line: <code>\old =&gt; \new</code>. Saved on this device. Confirmed Craft fixes (<code>\longmapsto</code>, <code>\bm</code>, <code>\mbox</code>) are built into the app and always apply — add a rule with the same left side to override one.</p>
     <div class="btnrow"><button class="btn quiet" id="subs-reset">Restore defaults</button></div>
   </div>
 </details>
@@ -440,20 +440,27 @@
   }
 
   /* ---------- 9. user substitution table ---------- */
-  var DEFAULT_SUBS = "\\ulcorner => \\langle\n\\urcorner => \\rangle\n\\llcorner => \\langle\n\\lrcorner => \\rangle\n\\bm => \\boldsymbol\n\\mbox => \\text\n\\emph => \\textit\n\\longmapsto => \\mapsto";
+  var BUILTIN_SUBS = "\\longmapsto => \\mapsto\n\\bm => \\boldsymbol\n\\mbox => \\text";
+  var DEFAULT_SUBS = "\\ulcorner => \\langle\n\\urcorner => \\rangle\n\\llcorner => \\langle\n\\lrcorner => \\rangle\n\\emph => \\textit";
   function parseSubs(text){
     return (text||"").split(/\n/).map(function(l){return l.trim();}).filter(Boolean)
       .map(function(l){ var p = l.split("=>"); return p.length===2 ? [p[0].trim(), p[1].trim()] : null; })
       .filter(Boolean);
   }
   function applySubstitutions(s, subsText, report){
-    var subs = parseSubs(subsText), applied = [];
-    subs.forEach(function(pair){
+    var user = parseSubs(subsText), applied = [];
+    var userLhs = {};
+    user.forEach(function(p){ userLhs[p[0]] = true; });
+    function run(pair, tag){
       var re = new RegExp(escRe(pair[0]) + "(?![a-zA-Z])", "g");
       var before = s;
       s = s.replace(re, pair[1]);
-      if (s !== before) applied.push(pair[0] + " → " + pair[1]);
+      if (s !== before) applied.push(pair[0] + " → " + pair[1] + tag);
+    }
+    parseSubs(BUILTIN_SUBS).forEach(function(pair){
+      if (!userLhs[pair[0]]) run(pair, " (built-in)");
     });
+    user.forEach(function(pair){ run(pair, ""); });
     if (applied.length && report) report.push({rule:"Substitutions", detail:applied.join("; ")});
     return s;
   }
@@ -596,6 +603,8 @@
       lines.forEach(function(line){
         line = normalizeTypography(line, null);
         if (opts.unicode !== false) line = unicodeToLatex(line, null);
+        line = applySubstitutions(line, opts.subs != null ? opts.subs : DEFAULT_SUBS, report);
+        line = stripLabels(line, null);
         var stash = [];
         line = line.replace(/\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$/g, function(mm, pr, dl, off){
           if (dl != null && off > 0 && line[off-1] === "\\") return mm;
@@ -664,7 +673,7 @@
     rescueBackslashes:rescueBackslashes, applySubstitutions:applySubstitutions,
     joinLines:joinLines, proseFusionItalic:proseFusionItalic, proseFusionUpright:proseFusionUpright,
     detectInput:detectInput, pipelineFormula:pipelineFormula, pipelineProse:pipelineProse,
-    pipelineDocument:pipelineDocument, DEFAULT_SUBS:DEFAULT_SUBS
+    pipelineDocument:pipelineDocument, DEFAULT_SUBS:DEFAULT_SUBS, BUILTIN_SUBS:BUILTIN_SUBS
   };
 });
 
@@ -688,18 +697,7 @@
         if (id in o) $(id).checked = o[id];
       });
     }catch(e){}
-    var SUBSVER = 2, LSV = "corrigo.subsver";
-    var savedSubs = localStorage.getItem(LS_SUBS);
-    if (savedSubs != null && Number(localStorage.getItem(LSV) || 1) < SUBSVER){
-      var lhsOf = function(l){ return l.split("=>")[0].trim(); };
-      var haveL = savedSubs.split("\n").map(lhsOf);
-      C.DEFAULT_SUBS.split("\n").forEach(function(l){
-        if (haveL.indexOf(lhsOf(l)) === -1) savedSubs += "\n" + l;
-      });
-      try{ localStorage.setItem(LS_SUBS, savedSubs); }catch(e){}
-    }
-    try{ localStorage.setItem(LSV, String(SUBSVER)); }catch(e){}
-    $("subs").value = savedSubs != null ? savedSubs : C.DEFAULT_SUBS;
+    $("subs").value = localStorage.getItem(LS_SUBS) || C.DEFAULT_SUBS;
   }
   function saveState(){
     var o = {mode:mode};
