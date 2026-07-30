@@ -440,7 +440,7 @@
   }
 
   /* ---------- 9. user substitution table ---------- */
-  var DEFAULT_SUBS = "\\ulcorner => \\langle\n\\urcorner => \\rangle\n\\llcorner => \\langle\n\\lrcorner => \\rangle\n\\bm => \\boldsymbol\n\\mbox => \\text\n\\emph => \\textit";
+  var DEFAULT_SUBS = "\\ulcorner => \\langle\n\\urcorner => \\rangle\n\\llcorner => \\langle\n\\lrcorner => \\rangle\n\\bm => \\boldsymbol\n\\mbox => \\text\n\\emph => \\textit\n\\longmapsto => \\mapsto";
   function parseSubs(text){
     return (text||"").split(/\n/).map(function(l){return l.trim();}).filter(Boolean)
       .map(function(l){ var p = l.split("=>"); return p.length===2 ? [p[0].trim(), p[1].trim()] : null; })
@@ -467,65 +467,67 @@
   }
 
   /* ---------- 11. prose fusion ---------- */
-  function escapeProseSpecials(w){
-    return w.replace(/([%#&$])/g, "\\$1");
-  }
+  var PH_PRE = "\uE000", PH_SUF = "\uE001";
   function escapeTextSpecials(w){
     return w.replace(/([%#&$_{}])/g, "\\$1");
   }
-  function proseFusionItalic(s, report){
-    s = s.replace(/([%#&$])/g, function(m,c,off){
-      return (off>0 && s[off-1]==="\\") ? m : "\\"+c;
+  function fuseLineItalic(line){
+    line = line.replace(/([%#&$])/g, function(m, c, off){
+      return (off > 0 && line[off-1] === "\\") ? m : "\\" + c;
     });
-    var lines = s.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
-    var out = lines.map(function(l){ return l.replace(/ +/g, "\\ "); }).join(" \\\\ ");
-    if (report) report.push({rule:"Prose fusion (italic)", detail:"all spaces escaped as \\␣, line breaks as \\\\; prose renders in math italic"});
-    return out;
+    return line.replace(/ +/g, "\\ ");
   }
   var MATHY = /[\\^_=+<>*/|]|^\d|[(){}\[\]]/;
   function tokenIsMath(tok){
+    if (tok.indexOf(PH_PRE) !== -1) return true;
     if (MATHY.test(tok)) return true;
-    if (/^[A-Za-z]$/.test(tok)) return true;           // lone variable letter
-    if (/^\d+(\.\d+)?$/.test(tok)) return true;         // number
+    if (/^[A-Za-z]$/.test(tok)) return true;
+    if (/^\d+(\.\d+)?$/.test(tok)) return true;
     return false;
+  }
+  function fuseLineUpright(line){
+    var toks = line.split(/ +/), pieces = [], textBuf = [];
+    function flushText(){
+      if (textBuf.length){
+        pieces.push("\\text{" + textBuf.map(escapeTextSpecials).join("\\ ") + "}");
+        textBuf = [];
+      }
+    }
+    toks.forEach(function(tok){
+      var lead = (tok.match(/^["'(\[]+/)||[""])[0];
+      var trail = (tok.match(/["'.,;:!?)\]]+$/)||[""])[0];
+      var core2 = tok.slice(lead.length, tok.length - trail.length);
+      if (core2 && tokenIsMath(core2)){
+        if (lead) textBuf.push(lead);
+        flushText();
+        pieces.push(core2);
+        if (trail) textBuf.push(trail);
+      } else {
+        textBuf.push(tok);
+      }
+    });
+    flushText();
+    var res = "";
+    for (var i = 0; i < pieces.length; i++){
+      if (i > 0){
+        var pa = pieces[i-1].indexOf("\\text{") === 0, pb = pieces[i].indexOf("\\text{") === 0;
+        res += (pa || pb) ? "\\ " : " ";
+      }
+      res += pieces[i];
+    }
+    return res;
+  }
+  function proseFusionItalic(s, report){
+    var lines = s.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+    var out = lines.map(fuseLineItalic).join(" \\\\ ");
+    if (report) report.push({rule:"Prose fusion (italic)", detail:"all spaces escaped as \\␣, line breaks as \\\\; prose renders in math italic"});
+    return out;
   }
   function proseFusionUpright(s, report){
     var lines = s.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
-    var outLines = lines.map(function(line){
-      var toks = line.split(/ +/), pieces = [], textBuf = [];
-      function flushText(){
-        if (textBuf.length){
-          pieces.push("\\text{" + textBuf.map(escapeTextSpecials).join("\\ ") + "}");
-          textBuf = [];
-        }
-      }
-      toks.forEach(function(tok){
-        var lead = (tok.match(/^["'(\[]+/)||[""])[0];
-        var trail = (tok.match(/["'.,;:!?)\]]+$/)||[""])[0];
-        var core = tok.slice(lead.length, tok.length - trail.length);
-        if (core && tokenIsMath(core)){
-          if (lead) textBuf.push(lead);
-          flushText();
-          pieces.push(core);
-          if (trail) textBuf.push(trail);
-        } else {
-          textBuf.push(tok);
-        }
-      });
-      flushText();
-      // join: math↔math with plain space, boundaries with \␣
-      var res = "";
-      for (var i=0;i<pieces.length;i++){
-        if (i>0){
-          var a = pieces[i-1].indexOf("\\text{")===0, b = pieces[i].indexOf("\\text{")===0;
-          res += (a||b) ? "\\ " : " ";
-        }
-        res += pieces[i];
-      }
-      return res;
-    });
+    var out = lines.map(fuseLineUpright).join(" \\\\ ");
     if (report) report.push({rule:"Prose fusion (upright)", detail:"prose runs wrapped in \\text{…} with escaped interior spaces; math spans left bare (heuristic — verify preview)"});
-    return outLines.join(" \\\\ ");
+    return out;
   }
 
   /* ---------- input detection ---------- */
@@ -565,12 +567,72 @@
   function pipelineProse(input, opts){
     opts = opts || {};
     var report = [];
-    var s = normalizeTypography(input, report);
-    if (opts.unicode !== false) s = unicodeToLatex(s, report);
-    s = (opts.variant === "upright") ? proseFusionUpright(s, report)
-                                     : proseFusionItalic(s, report);
-    s = s.replace(/[ \t]+/g, " ").trim();
-    return {out:s, report:report};
+    var variant = opts.variant === "upright" ? "upright" : "italic";
+    var fOpts = {joinLines:false, subs:opts.subs, unicode:opts.unicode, rescue:opts.rescue};
+
+    function cleanMath(body){
+      var r = pipelineFormula(body, fOpts);
+      r.report.forEach(function(it){ report.push(it); });
+      return r.out.replace(/\s*\n+\s*/g, " ").trim();
+    }
+
+    // split into top-level display-math blocks and prose stretches
+    var segs = [], blocks = 0, last = 0, m;
+    var blockRe = /\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g;
+    while ((m = blockRe.exec(input)) !== null){
+      if (m.index > last) segs.push({type:"prose", text:input.slice(last, m.index)});
+      var body = cleanMath(m[1] != null ? m[1] : m[2]);
+      if (body) segs.push({type:"math", text:body});
+      blocks++;
+      last = blockRe.lastIndex;
+    }
+    if (last < input.length) segs.push({type:"prose", text:input.slice(last)});
+
+    // expand prose stretches line by line, fusing each
+    var inlineCount = 0, flat = [];
+    segs.forEach(function(seg){
+      if (seg.type === "math"){ flat.push(seg); return; }
+      var lines = seg.text.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+      lines.forEach(function(line){
+        line = normalizeTypography(line, null);
+        if (opts.unicode !== false) line = unicodeToLatex(line, null);
+        var stash = [];
+        line = line.replace(/\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$/g, function(mm, pr, dl, off){
+          if (dl != null && off > 0 && line[off-1] === "\\") return mm;
+          inlineCount++;
+          stash.push(cleanMath(pr != null ? pr : dl));
+          return PH_PRE + (stash.length - 1) + PH_SUF;
+        });
+        line = repairTextSpaces(line, null);
+        line = (variant === "upright") ? fuseLineUpright(line) : fuseLineItalic(line);
+        stash.forEach(function(s2, i){
+          line = line.split(PH_PRE + i + PH_SUF).join(s2);
+        });
+        flat.push({type:"prose", text:line});
+      });
+    });
+
+    // assemble: a prose lead-in binds inline to the math it introduces; all else stacks with \\
+    var out = "";
+    for (var i = 0; i < flat.length; i++){
+      if (i > 0){
+        var bindInline = flat[i-1].type === "prose" && flat[i].type === "math";
+        out += bindInline ? " " : " \\\\ ";
+      }
+      out += flat[i].text;
+    }
+    out = out.replace(/[ \t]+/g, " ").trim();
+
+    if (blocks || inlineCount){
+      var d = blocks + " display block" + (blocks !== 1 ? "s" : "") + " unwrapped";
+      if (inlineCount) d += ", " + inlineCount + " inline span" + (inlineCount > 1 ? "s" : "") + " spliced";
+      d += "; prose lead-ins bind to the math they introduce, other junctions get \\\\";
+      report.unshift({rule:"Fusion", detail:d});
+    }
+    report.push({rule:"Prose fusion", detail: variant === "upright"
+      ? "prose wrapped in \\text{…} with escaped interior spaces (upright)"
+      : "prose spaces escaped as \\␣ — renders in math italic"});
+    return {out:out, report:report};
   }
 
   function pipelineDocument(input, opts){
@@ -626,7 +688,18 @@
         if (id in o) $(id).checked = o[id];
       });
     }catch(e){}
-    $("subs").value = localStorage.getItem(LS_SUBS) || C.DEFAULT_SUBS;
+    var SUBSVER = 2, LSV = "corrigo.subsver";
+    var savedSubs = localStorage.getItem(LS_SUBS);
+    if (savedSubs != null && Number(localStorage.getItem(LSV) || 1) < SUBSVER){
+      var lhsOf = function(l){ return l.split("=>")[0].trim(); };
+      var haveL = savedSubs.split("\n").map(lhsOf);
+      C.DEFAULT_SUBS.split("\n").forEach(function(l){
+        if (haveL.indexOf(lhsOf(l)) === -1) savedSubs += "\n" + l;
+      });
+      try{ localStorage.setItem(LS_SUBS, savedSubs); }catch(e){}
+    }
+    try{ localStorage.setItem(LSV, String(SUBSVER)); }catch(e){}
+    $("subs").value = savedSubs != null ? savedSubs : C.DEFAULT_SUBS;
   }
   function saveState(){
     var o = {mode:mode};
@@ -638,7 +711,7 @@
   /* ---------- mode ui ---------- */
   var MODE_HINTS = {formula:"a formula or block of formulas",
     document:"a whole Markdown document — prose stays untouched",
-    prose:"a mixed sentence of words and math"};
+    prose:"words and math fused into one formula block — $$ blocks welcome"};
   function setMode(m){
     mode = m;
     ["formula","document","prose"].forEach(function(x){
@@ -734,7 +807,7 @@
       b.addEventListener("click", fn);
       chips.appendChild(b);
     }
-    if (d.looksDocument && mode!=="document")
+    if (d.looksDocument && mode==="formula")
       chip("Looks like a full document — switch mode?", function(){ setMode("document"); });
     if (d.looksProse && mode==="formula")
       chip("Mixed words and math — try Prose mode?", function(){ setMode("prose"); });
