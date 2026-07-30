@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151A25">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Corrigo">
+<title>Corrigo — notation set right</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+<style>
+  :root{
+    --ink:#151A25; --card:#1D2432; --well:#12161F; --line:#2C3446;
+    --vellum:#E8E3D6; --faded:#9A958A; --dim:#6E6A62;
+    --rubric:#D0563C; --rubric-soft:#3A2620; --verdigris:#7FA98F;
+    --radius:14px; --serif:ui-serif,"New York",Georgia,serif;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box; margin:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--ink); color:var(--vellum); font-family:var(--serif);
+    font-size:16px; line-height:1.5; padding:max(14px,env(safe-area-inset-top)) 14px calc(48px + env(safe-area-inset-bottom));
+    max-width:680px; margin:0 auto;
+  }
+  /* ---------- header as dictionary headword ---------- */
+  .headword{padding:14px 4px 20px}
+  .headword h1{
+    font-weight:600; font-size:34px; letter-spacing:.01em; line-height:1.1;
+  }
+  .headword h1 .macron{font-style:italic}
+  .headword .parts{
+    margin-top:6px; color:var(--faded); font-size:14.5px; font-style:italic;
+  }
+  .headword .parts b{color:var(--vellum); font-style:normal; font-weight:600}
+  .headword .gloss{margin-top:2px; color:var(--faded); font-size:14.5px}
+  /* ---------- segmented modes ---------- */
+  .seg{display:flex; background:var(--well); border:1px solid var(--line);
+    border-radius:12px; padding:3px; margin-bottom:14px}
+  .seg button{
+    flex:1; border:0; background:transparent; color:var(--faded);
+    font-family:var(--serif); font-size:15px; padding:9px 0; border-radius:9px; cursor:pointer;
+  }
+  .seg button[aria-pressed="true"]{background:var(--card); color:var(--vellum);
+    box-shadow:0 1px 3px rgba(0,0,0,.4)}
+  /* ---------- panels ---------- */
+  .panel{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px; margin-bottom:14px}
+  .panel-label{
+    font-variant-caps:all-small-caps; letter-spacing:.14em; font-size:15px;
+    color:var(--faded); display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:10px;
+  }
+  .panel-label .hint{font-variant-caps:normal; letter-spacing:0; font-size:12.5px;
+    font-style:italic; color:var(--dim)}
+  textarea{
+    width:100%; background:var(--well); color:var(--vellum); border:1px solid var(--line);
+    border-radius:10px; padding:12px; font-family:var(--mono); font-size:13.5px;
+    line-height:1.55; min-height:130px; resize:vertical;
+  }
+  textarea:focus-visible, button:focus-visible{outline:2px solid var(--verdigris); outline-offset:2px}
+  textarea::placeholder{color:var(--dim)}
+  #output{min-height:96px; color:var(--vellum)}
+  /* ---------- buttons ---------- */
+  .btnrow{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+  .btn{
+    border:1px solid var(--line); background:var(--well); color:var(--vellum);
+    font-family:var(--serif); font-size:14.5px; padding:9px 14px; border-radius:10px;
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.quiet{color:var(--faded)}
+  .btn.done{border-color:var(--verdigris); color:var(--verdigris)}
+  /* ---------- suggestion chips ---------- */
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+  .chips:empty{display:none}
+  .chip{
+    border:1px dashed var(--line); background:transparent; color:var(--faded);
+    font-family:var(--serif); font-style:italic; font-size:13.5px; padding:6px 11px;
+    border-radius:999px; cursor:pointer;
+  }
+  .chip:active{color:var(--vellum)}
+  /* ---------- toggles ---------- */
+  .opts{display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:12px}
+  .opt{display:flex; align-items:center; gap:7px; font-size:14.5px; color:var(--faded); cursor:pointer}
+  .opt input{accent-color:var(--verdigris); width:16px; height:16px}
+  /* ---------- preview ---------- */
+  #preview{
+    background:var(--well); border:1px solid var(--line); border-radius:10px;
+    padding:16px 12px; overflow-x:auto; color:var(--vellum);
+  }
+  #preview .katex{font-size:1.12em}
+  #preview .katex-display{margin:.4em 0}
+  #preview .empty{color:var(--dim); font-style:italic; font-size:14px}
+  /* ---------- apparatus ---------- */
+  .app-entry{
+    display:grid; grid-template-columns:auto 1fr; gap:4px 10px;
+    padding:8px 0; border-bottom:1px solid var(--line); font-size:14px;
+  }
+  .app-entry:last-child{border-bottom:0}
+  .app-rule{
+    color:var(--rubric); font-variant-caps:all-small-caps; letter-spacing:.1em;
+    font-size:14px; white-space:nowrap;
+  }
+  .app-detail{color:var(--faded)}
+  .app-detail code{font-family:var(--mono); font-size:12.5px; color:var(--vellum)}
+  .app-empty{color:var(--dim); font-style:italic; font-size:14px}
+  .errors{margin-top:10px; border-left:3px solid var(--rubric); background:var(--rubric-soft);
+    border-radius:0 8px 8px 0; padding:9px 12px; font-size:13.5px}
+  .errors b{color:var(--rubric)}
+  .errors code{font-family:var(--mono); font-size:12px}
+  .ok{margin-top:10px; color:var(--verdigris); font-size:13.5px; font-style:italic}
+  /* ---------- details / subs ---------- */
+  details{margin-bottom:14px}
+  summary{
+    cursor:pointer; color:var(--faded); font-variant-caps:all-small-caps;
+    letter-spacing:.14em; font-size:15px; padding:4px;
+  }
+  details .panel{margin-top:8px; margin-bottom:0}
+  .subs-note{font-size:13px; color:var(--dim); font-style:italic; margin-top:8px}
+  footer{color:var(--dim); font-size:12.5px; text-align:center; margin-top:22px; font-style:italic}
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+
+<header class="headword">
+  <h1>corrig<span class="macron">ō</span></h1>
+  <p class="parts"><b>corrigō, corrigere, corrēxī, corrēctum</b> — v. tr.</p>
+  <p class="gloss">I set right. Pasted notation in; Craft-safe KaTeX out.</p>
+</header>
+
+<div class="seg" role="tablist" aria-label="Mode">
+  <button id="m-formula" aria-pressed="true">Formula</button>
+  <button id="m-document" aria-pressed="false">Document</button>
+  <button id="m-prose" aria-pressed="false">Prose</button>
+</div>
+
+<section class="panel">
+  <div class="panel-label"><span>Input</span><span class="hint" id="mode-hint">a formula or block of formulas</span></div>
+  <textarea id="input" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"
+    placeholder="Paste LaTeX here — e.g.&#10;\begin{aligned} x &amp;= y+1 \\ z &= w \end{aligned}"></textarea>
+  <div class="chips" id="chips"></div>
+  <div class="btnrow">
+    <button class="btn" id="paste">Paste</button>
+    <button class="btn" id="upload">Upload</button>
+    <input type="file" id="file" accept=".txt,.md,.markdown,.tex,text/plain" hidden>
+    <button class="btn quiet" id="clear">Clear</button>
+  </div>
+  <div class="opts" id="opts">
+    <label class="opt" data-modes="formula document"><input type="checkbox" id="o-join" checked> Join lines with \\</label>
+    <label class="opt" data-modes="formula document prose"><input type="checkbox" id="o-unicode" checked> Convert Unicode symbols</label>
+    <label class="opt" data-modes="formula document"><input type="checkbox" id="o-rescue"> Rescue stripped backslashes</label>
+    <label class="opt" data-modes="document"><input type="checkbox" id="o-dollars" checked> Keep $$ around blocks</label>
+    <label class="opt" data-modes="prose"><input type="checkbox" id="o-upright"> Upright text (\text-wrapped)</label>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-label"><span>Corrected KaTeX</span><span class="hint">paste this into a Craft formula block</span></div>
+  <textarea id="output" readonly placeholder="Corrected output appears here as you type."></textarea>
+  <div class="btnrow">
+    <button class="btn" id="copy">Copy</button>
+    <button class="btn" id="save-txt">Save .txt</button>
+    <button class="btn" id="save-md">Save .md</button>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-label"><span>Preview</span><span class="hint">rendered by the same engine Craft uses</span></div>
+  <div id="preview"><p class="empty">Corrected output renders here.</p></div>
+  <div id="verdict"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-label"><span>Apparatus</span><span class="hint">every emendation, listed</span></div>
+  <div id="apparatus"><p class="app-empty">No corrections applied yet.</p></div>
+</section>
+
+<details>
+  <summary>Substitution table</summary>
+  <div class="panel">
+    <textarea id="subs" autocapitalize="off" autocorrect="off" spellcheck="false" style="min-height:110px"></textarea>
+    <p class="subs-note">One rule per line: <code>\old =&gt; \new</code>. Saved on this device. Every new Craft quirk you meet becomes a permanent rule here.</p>
+    <div class="btnrow"><button class="btn quiet" id="subs-reset">Restore defaults</button></div>
+  </div>
+</details>
+
+<footer>Corrigo · KaTeX 0.16.22 pinned · runs entirely in your browser</footer>
+
+<script>
+/* ============================================================
+   CORRIGO CORE — pure transformation functions (no DOM)
+   Runs in browser (window.CorrigoCore) and Node (module.exports)
+   ============================================================ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.CorrigoCore = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /* ---------- Unicode → LaTeX map ---------- */
+  var GREEK = {
+    "α":"\\alpha","β":"\\beta","γ":"\\gamma","δ":"\\delta","ε":"\\varepsilon","ϵ":"\\epsilon",
+    "ζ":"\\zeta","η":"\\eta","θ":"\\theta","ϑ":"\\vartheta","ι":"\\iota","κ":"\\kappa",
+    "λ":"\\lambda","μ":"\\mu","ν":"\\nu","ξ":"\\xi","π":"\\pi","ρ":"\\rho","σ":"\\sigma",
+    "ς":"\\varsigma","τ":"\\tau","υ":"\\upsilon","φ":"\\varphi","ϕ":"\\phi","χ":"\\chi",
+    "ψ":"\\psi","ω":"\\omega","Γ":"\\Gamma","Δ":"\\Delta","Θ":"\\Theta","Λ":"\\Lambda",
+    "Ξ":"\\Xi","Π":"\\Pi","Σ":"\\Sigma","Υ":"\\Upsilon","Φ":"\\Phi","Ψ":"\\Psi","Ω":"\\Omega"
+  };
+  var UMATH = {
+    "ℝ":"\\mathbb{R}","ℕ":"\\mathbb{N}","ℤ":"\\mathbb{Z}","ℚ":"\\mathbb{Q}","ℂ":"\\mathbb{C}",
+    "ℙ":"\\mathbb{P}","ℍ":"\\mathbb{H}","𝔽":"\\mathbb{F}","ℓ":"\\ell","ℵ":"\\aleph","ℏ":"\\hbar",
+    "∞":"\\infty","∂":"\\partial","∇":"\\nabla","√":"\\sqrt","∛":"\\sqrt[3]",
+    "∀":"\\forall","∃":"\\exists","∄":"\\nexists","∈":"\\in","∉":"\\notin","∋":"\\ni",
+    "⊂":"\\subset","⊃":"\\supset","⊆":"\\subseteq","⊇":"\\supseteq","⊄":"\\not\\subset",
+    "∪":"\\cup","∩":"\\cap","∖":"\\setminus","∅":"\\emptyset","⊔":"\\sqcup",
+    "∧":"\\land","∨":"\\lor","¬":"\\neg","⊕":"\\oplus","⊗":"\\otimes","⊙":"\\odot",
+    "⊥":"\\perp","∥":"\\parallel","∠":"\\angle","∘":"\\circ","∙":"\\bullet",
+    "±":"\\pm","∓":"\\mp","×":"\\times","÷":"\\div","⋅":"\\cdot","∗":"\\ast",
+    "≤":"\\leq","≥":"\\geq","≠":"\\neq","≈":"\\approx","≡":"\\equiv","≅":"\\cong",
+    "∼":"\\sim","≃":"\\simeq","∝":"\\propto","≪":"\\ll","≫":"\\gg","≺":"\\prec","≻":"\\succ",
+    "→":"\\rightarrow","←":"\\leftarrow","↔":"\\leftrightarrow","↦":"\\mapsto",
+    "⇒":"\\Rightarrow","⇐":"\\Leftarrow","⇔":"\\Leftrightarrow","⟶":"\\longrightarrow",
+    "∫":"\\int","∬":"\\iint","∭":"\\iiint","∮":"\\oint","∑":"\\sum","∏":"\\prod","∐":"\\coprod",
+    "∴":"\\therefore","∵":"\\because","⋯":"\\cdots","⋮":"\\vdots","⋱":"\\ddots","…":"\\ldots",
+    "⟨":"\\langle","⟩":"\\rangle","‖":"\\Vert","△":"\\triangle","□":"\\square","◊":"\\lozenge",
+    "°":"^{\\circ}","µ":"\\mu","·":"\\cdot","−":"-","⁄":"/","½":"\\tfrac{1}{2}",
+    "¼":"\\tfrac{1}{4}","¾":"\\tfrac{3}{4}","⅓":"\\tfrac{1}{3}","⅔":"\\tfrac{2}{3}"
+  };
+  var SUPS = {"⁰":"0","¹":"1","²":"2","³":"3","⁴":"4","⁵":"5","⁶":"6","⁷":"7","⁸":"8","⁹":"9","⁺":"+","⁻":"-","⁼":"=","ⁿ":"n","ⁱ":"i"};
+  var SUBS = {"₀":"0","₁":"1","₂":"2","₃":"3","₄":"4","₅":"5","₆":"6","₇":"7","₈":"8","₉":"9","₊":"+","₋":"-","₌":"="};
+
+  /* ---------- helpers ---------- */
+  function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, "\\/*__CORRIGO_CORE__*/"); }
+  function countOcc(s, re){ var m = s.match(re); return m ? m.length : 0; }
+  function precededByBackslashOrLetter(str, idx){
+    if (idx === 0) return false;
+    var c = str[idx-1];
+    return c === "\\" || /[a-zA-Z]/.test(c);
+  }
+
+  /* ---------- 1. typographic normalization ---------- */
+  function normalizeTypography(s, report){
+    var n = 0;
+    var out = s
+      .replace(/[\u201C\u201D\u201E\u00AB\u00BB]/g, function(){n++; return '"';})
+      .replace(/[\u2018\u2019\u201A\u2039\u203A]/g, function(){n++; return "'";})
+      .replace(/[\u2013\u2014\u2015]/g, function(){n++; return "-";})
+      .replace(/\u00A0/g, function(){n++; return " ";})
+      .replace(/[\u2032]/g, function(){n++; return "'";})
+      .replace(/[\u2033]/g, function(){n++; return "''";});
+    if (n && report) report.push({rule:"Typography", detail:n+" smart character"+(n>1?"s":"")+" normalized (quotes, dashes, spaces)"});
+    return out;
+  }
+
+  /* ---------- 2. unicode math → LaTeX ---------- */
+  function unicodeToLatex(s, report){
+    var n = 0;
+    // superscript runs
+    s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼ⁿⁱ]+/g, function(run){
+      n++; return "^{" + run.split("").map(function(c){return SUPS[c];}).join("") + "}";
+    });
+    // subscript runs
+    s = s.replace(/[₀₁₂₃₄₅₆₇₈₉₊₋₌]+/g, function(run){
+      n++; return "_{" + run.split("").map(function(c){return SUBS[c];}).join("") + "}";
+    });
+    var map = Object.assign({}, GREEK, UMATH);
+    var keys = Object.keys(map);
+    for (var i=0;i<keys.length;i++){
+      var k = keys[i];
+      if (s.indexOf(k) !== -1){
+        var parts = s.split(k);
+        n += parts.length - 1;
+        // pad with spaces so commands don't glue to following letters
+        s = parts.join(map[k] + " ");
+        s = s.replace(new RegExp(escRe(map[k]) + " (?=[\\^_)\\]}.,;:!?])","g"), map[k]);
+      }
+    }
+    if (n && report) report.push({rule:"Unicode", detail:n+" Unicode math symbol"+(n>1?"s":"")+" converted to LaTeX commands"});
+    return s;
+  }
+
+  /* ---------- 3. delimiter stripping ---------- */
+  function stripDelimiters(s, report){
+    var t = s.trim(), found = null;
+    var wrappers = [
+      [/^\$\$([\s\S]*)\$\$/, "$ … $"],
+      [/^\\\[([\s\S]*)\\\]$/, "\\[ … \\]"],
+      [/^\\\(([\s\S]*)\\\)$/, "\\( … \\)"],
+      [/^\$([^$][\s\S]*?)\$/, "$ … $"]
+    ];
+    for (var i=0;i<wrappers.length;i++){
+      var m = t.match(wrappers[i][0]);
+      if (m){ t = m[1].trim(); found = wrappers[i][1]; break; }
+    }
+    // remove any interior delimiters that remain
+    var interior = 0;
+    t = t.replace(/\\[\[\]()]/g, function(mm, off){
+      if (t[off-1] === "\\") return mm;   // part of \\[len] line-break — leave it
+      interior++; return "";
+    });
+    t = t.replace(/(^|[^\\])\$\$?/g, function(mm, p1){ interior++; return p1; });
+    if ((found || interior) && report){
+      var d = found ? ("outer " + found + " removed") : "";
+      if (interior) d += (d?"; ":"") + interior + " stray delimiter" + (interior>1?"s":"") + " removed";
+      report.push({rule:"Delimiters", detail:d});
+    }
+    return t;
+  }
+
+  /* ---------- 4. comment stripping ---------- */
+  function stripComments(s, report){
+    var n = 0;
+    var out = s.replace(/(^|[^\\])%.*$/gm, function(m,p1){ n++; return p1; });
+    if (n && report) report.push({rule:"Comments", detail:n+" LaTeX comment"+(n>1?"s":"")+" removed"});
+    return out;
+  }
+
+  /* ---------- 5. built-in cleanup of labels/refs ---------- */
+  function stripLabels(s, report){
+    var n = 0;
+    var out = s
+      .replace(/\\(label|eqref|ref|tag)\{[^{}]*\}/g, function(){n++; return "";})
+      .replace(/\\(nonumber|notag|allowbreak)\b/g, function(){n++; return "";});
+    if (n && report) report.push({rule:"Labels", detail:n+" label/ref/tag command"+(n>1?"s":"")+" removed (unsupported in Craft)"});
+    return out;
+  }
+
+  /* ---------- 6. environment flattening ---------- */
+  var MATRIX_ENVS = {pmatrix:["\\left(","\\right)"], bmatrix:["\\left[","\\right]"],
+    Bmatrix:["\\left\\{","\\right\\}"], vmatrix:["\\left|","\\right|"],
+    Vmatrix:["\\left\\Vert","\\right\\Vert"], matrix:["",""], smallmatrix:["",""], array:["",""], cases:["",""]};
+  var ALIGN_ENVS = {aligned:1, align:1, "align*":1, gather:1, "gather*":1, gathered:1,
+    split:1, flalign:1, "flalign*":1, multline:1, "multline*":1, eqnarray:1, "eqnarray*":1};
+  var UNWRAP_ENVS = {equation:1, "equation*":1, displaymath:1, math:1};
+
+  function splitTopLevel(content, sep){
+    // split on separator not nested inside braces
+    var parts = [], depth = 0, cur = "";
+    for (var i=0;i<content.length;i++){
+      var c = content[i];
+      if (c === "\\" && content[i+1] === "\\" && sep === "\\\\" && depth === 0){
+        parts.push(cur); cur = ""; i++; continue;
+      }
+      if (c === "{") depth++;
+      if (c === "}") depth--;
+      if (c === sep && sep !== "\\\\" && depth === 0){ parts.push(cur); cur = ""; continue; }
+      cur += c;
+    }
+    parts.push(cur);
+    return parts;
+  }
+
+  function flattenEnvironments(s, report){
+    var guard = 0, changed = [];
+    var innerRe = /\\begin\{([a-zA-Z]+\*?)\}((?:(?!\\begin\{|\\end\{)[\s\S])*?)\\end\{\1\}/;
+    while (innerRe.test(s) && guard++ < 60){
+      s = s.replace(innerRe, function(_, env, body){
+        body = body.trim();
+        if (UNWRAP_ENVS[env]){ changed.push(env+" unwrapped"); return body; }
+        var rows = splitTopLevel(body, "\\\\").map(function(r){
+          return r.trim().replace(/^\[\s*-?[\d.]+\s*(pt|em|ex|mm|cm|in|mu)\s*\]\s*/, "");
+        }).filter(Boolean);
+        if (ALIGN_ENVS[env]){
+          rows = rows.map(function(r){ return splitTopLevel(r, "&").map(function(c){return c.trim();}).join(" "); });
+          changed.push(env+" flattened ("+rows.length+" line"+(rows.length>1?"s":"")+", alignment markers removed)");
+          return rows.join(" \\\\ ");
+        }
+        if (MATRIX_ENVS[env]){
+          if (env === "array" && /^\{[^{}]*\}/.test(rows[0])) rows[0] = rows[0].replace(/^\{[^{}]*\}\s*/, "");
+          var flat = rows.map(function(r){ return splitTopLevel(r, "&").map(function(c){return c.trim();}).join(" \\quad "); });
+          var wrap = MATRIX_ENVS[env];
+          if (rows.length === 1 && wrap[0]){
+            changed.push(env+" converted to bracketed row");
+            return wrap[0] + " " + flat[0] + " " + wrap[1];
+          }
+          changed.push(env+" linearized — 2-D structure lost, review manually");
+          return flat.join(" \\\\ ");
+        }
+        // unknown environment: unwrap, & → \quad
+        var flatU = rows.map(function(r){ return splitTopLevel(r, "&").map(function(c){return c.trim();}).join(" \\quad "); });
+        changed.push(env+" (unknown environment) unwrapped");
+        return flatU.join(" \\\\ ");
+      });
+    }
+    if (changed.length && report) report.push({rule:"Environments", detail:changed.join("; ")});
+    return s;
+  }
+
+  /* ---------- 7. \text{} space repair ---------- */
+  function repairTextSpaces(s, report){
+    var n = 0;
+    var out = s.replace(/\\(text|textbf|textit|textrm|textsf|texttt|mathrm)\{([^{}]*)\}/g,
+      function(_, cmd, body){
+        if (!/ /.test(body)) return "\\"+cmd+"{"+body+"}";
+        n++;
+        return "\\"+cmd+"{"+body.replace(/ +/g, "\\ ")+"}";
+      });
+    if (n && report) report.push({rule:"Text spacing", detail:"interior spaces in "+n+" \\text-style block"+(n>1?"s":"")+" escaped as \\␣ (Craft collapses plain spaces)"});
+    return out;
+  }
+
+  /* ---------- 8. backslash rescue ---------- */
+  var RESCUE_BRACE = ["frac","tfrac","dfrac","sqrt","text","textbf","textit","textrm","mathbb",
+    "mathcal","mathfrak","mathrm","mathbf","mathit","mathsf","boldsymbol","overline","underline",
+    "widehat","widetilde","hat","bar","vec","tilde","dot","ddot","binom","overset","underset",
+    "stackrel","operatorname","begin","end"];
+  var RESCUE_WORD = Object.keys(GREEK).map(function(k){return GREEK[k].slice(1);})
+    .concat(["infty","forall","exists","nexists","emptyset","varnothing","subseteq","supseteq",
+    "subset","supset","cup","cap","setminus","sqcup","langle","rangle","leq","geq","neq","approx",
+    "equiv","simeq","cong","propto","ldots","cdots","vdots","ddots","partial","nabla","sum","prod",
+    "coprod","oint","iint","lim","limsup","liminf","rightarrow","leftarrow","leftrightarrow",
+    "longrightarrow","Rightarrow","Leftarrow","Leftrightarrow","mapsto","implies","iff","land",
+    "lor","neg","oplus","otimes","odot","perp","parallel","circ","bullet","pm","mp","times","cdot",
+    "quad","qquad","bigsqcup","bigcup","bigcap","bigoplus","bigotimes","aleph","hbar","ell"]);
+  var RESCUE_WORD_SET = {};
+  RESCUE_WORD.forEach(function(w){ RESCUE_WORD_SET[w] = true; });
+
+  function rescueBackslashes(s, report){
+    var fixed = [];
+    // commands followed by {
+    var braceRe = new RegExp("\\b(" + RESCUE_BRACE.join("|") + ")\\{", "g");
+    s = s.replace(braceRe, function(m, name, off){
+      if (precededByBackslashOrLetter(s, off)) return m;
+      fixed.push(name); return "\\" + m;
+    });
+    // standalone symbol words
+    var wordRe = /\b([a-zA-Z]{2,})\b/g;
+    s = s.replace(wordRe, function(m, name, off){
+      if (!RESCUE_WORD_SET[name]) return m;
+      if (precededByBackslashOrLetter(s, off)) return m;
+      fixed.push(name); return "\\" + m;
+    });
+    if (fixed.length && report) report.push({rule:"Backslash rescue",
+      detail:"restored \\ on: " + fixed.map(function(f){return "\\"+f;}).join(", ") + " (verify in preview — heuristic)"});
+    return s;
+  }
+
+  /* ---------- 9. user substitution table ---------- */
+  var DEFAULT_SUBS = "\\ulcorner => \\langle\n\\urcorner => \\rangle\n\\llcorner => \\langle\n\\lrcorner => \\rangle\n\\bm => \\boldsymbol\n\\mbox => \\text\n\\emph => \\textit";
+  function parseSubs(text){
+    return (text||"").split(/\n/).map(function(l){return l.trim();}).filter(Boolean)
+      .map(function(l){ var p = l.split("=>"); return p.length===2 ? [p[0].trim(), p[1].trim()] : null; })
+      .filter(Boolean);
+  }
+  function applySubstitutions(s, subsText, report){
+    var subs = parseSubs(subsText), applied = [];
+    subs.forEach(function(pair){
+      var re = new RegExp(escRe(pair[0]) + "(?![a-zA-Z])", "g");
+      var before = s;
+      s = s.replace(re, pair[1]);
+      if (s !== before) applied.push(pair[0] + " → " + pair[1]);
+    });
+    if (applied.length && report) report.push({rule:"Substitutions", detail:applied.join("; ")});
+    return s;
+  }
+
+  /* ---------- 10. line joining ---------- */
+  function joinLines(s, report){
+    var lines = s.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+    if (lines.length <= 1) return lines.join("");
+    if (report) report.push({rule:"Line breaks", detail:(lines.length)+" lines joined with \\\\ so vertical spacing survives in one formula block"});
+    return lines.join(" \\\\ ");
+  }
+
+  /* ---------- 11. prose fusion ---------- */
+  function escapeProseSpecials(w){
+    return w.replace(/([%#&$])/g, "\\$1");
+  }
+  function escapeTextSpecials(w){
+    return w.replace(/([%#&$_{}])/g, "\\$1");
+  }
+  function proseFusionItalic(s, report){
+    s = s.replace(/([%#&$])/g, function(m,c,off){
+      return (off>0 && s[off-1]==="\\") ? m : "\\"+c;
+    });
+    var lines = s.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+    var out = lines.map(function(l){ return l.replace(/ +/g, "\\ "); }).join(" \\\\ ");
+    if (report) report.push({rule:"Prose fusion (italic)", detail:"all spaces escaped as \\␣, line breaks as \\\\; prose renders in math italic"});
+    return out;
+  }
+  var MATHY = /[\\^_=+<>*/|]|^\d|[(){}\[\]]/;
+  function tokenIsMath(tok){
+    if (MATHY.test(tok)) return true;
+    if (/^[A-Za-z]$/.test(tok)) return true;           // lone variable letter
+    if (/^\d+(\.\d+)?$/.test(tok)) return true;         // number
+    return false;
+  }
+  function proseFusionUpright(s, report){
+    var lines = s.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+    var outLines = lines.map(function(line){
+      var toks = line.split(/ +/), pieces = [], textBuf = [];
+      function flushText(){
+        if (textBuf.length){
+          pieces.push("\\text{" + textBuf.map(escapeTextSpecials).join("\\ ") + "}");
+          textBuf = [];
+        }
+      }
+      toks.forEach(function(tok){
+        var lead = (tok.match(/^["'(\[]+/)||[""])[0];
+        var trail = (tok.match(/["'.,;:!?)\]]+$/)||[""])[0];
+        var core = tok.slice(lead.length, tok.length - trail.length);
+        if (core && tokenIsMath(core)){
+          if (lead) textBuf.push(lead);
+          flushText();
+          pieces.push(core);
+          if (trail) textBuf.push(trail);
+        } else {
+          textBuf.push(tok);
+        }
+      });
+      flushText();
+      // join: math↔math with plain space, boundaries with \␣
+      var res = "";
+      for (var i=0;i<pieces.length;i++){
+        if (i>0){
+          var a = pieces[i-1].indexOf("\\text{")===0, b = pieces[i].indexOf("\\text{")===0;
+          res += (a||b) ? "\\ " : " ";
+        }
+        res += pieces[i];
+      }
+      return res;
+    });
+    if (report) report.push({rule:"Prose fusion (upright)", detail:"prose runs wrapped in \\text{…} with escaped interior spaces; math spans left bare (heuristic — verify preview)"});
+    return outLines.join(" \\\\ ");
+  }
+
+  /* ---------- input detection ---------- */
+  function detectInput(s){
+    var t = s || "";
+    var mathSegs = countOcc(t, /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g)
+                 + countOcc(t, /(^|[^$\\])\$[^$\n]+\$/g);
+    var words = (t.match(/\b[a-z]{4,}\b/g)||[]).length;
+    var cmds = countOcc(t, /\\[a-zA-Z]+/g);
+    var unicodeMath = /[∀∃∈∉⊂⊆∪∩ℝℕℤℚℂ∑∏∫≤≥≠αβγδθλμπσφψωΓΔΣΩ⁰¹²³]/.test(t);
+    var strippedCmd = !cmds && /\b(frac|sqrt|mathbb|mathcal|alpha|beta|lambda|infty|forall)\b/.test(t);
+    var looksDocument = mathSegs >= 1 && words >= 6;
+    var looksProse = !looksDocument && cmds > 0 && words > 6 && !/\\text\{/.test(t);
+    return {looksDocument:looksDocument, looksProse:looksProse, unicodeMath:unicodeMath,
+            strippedCmd:strippedCmd, mathSegs:mathSegs, cmds:cmds, words:words};
+  }
+
+  /* ---------- pipelines ---------- */
+  function pipelineFormula(input, opts){
+    opts = opts || {};
+    var report = [];
+    var s = input;
+    s = stripDelimiters(s, report);
+    if (opts.stripComments !== false) s = stripComments(s, report);
+    s = normalizeTypography(s, report);
+    if (opts.unicode !== false) s = unicodeToLatex(s, report);
+    s = applySubstitutions(s, opts.subs != null ? opts.subs : DEFAULT_SUBS, report);
+    s = stripLabels(s, report);
+    if (opts.flatten !== false) s = flattenEnvironments(s, report);
+    s = repairTextSpaces(s, report);
+    if (opts.rescue) s = rescueBackslashes(s, report);
+    if (opts.joinLines !== false) s = joinLines(s, report);
+    s = s.replace(/[ \t]+/g, " ").trim();
+    return {out:s, report:report};
+  }
+
+  function pipelineProse(input, opts){
+    opts = opts || {};
+    var report = [];
+    var s = normalizeTypography(input, report);
+    if (opts.unicode !== false) s = unicodeToLatex(s, report);
+    s = (opts.variant === "upright") ? proseFusionUpright(s, report)
+                                     : proseFusionItalic(s, report);
+    s = s.replace(/[ \t]+/g, " ").trim();
+    return {out:s, report:report};
+  }
+
+  function pipelineDocument(input, opts){
+    opts = opts || {};
+    var report = [];
+    var count = 0;
+    var keep = opts.keepDollars !== false;
+    var segRe = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(^|[^$\\])\$([^$\n]+?)\$/g;
+    var out = input.replace(segRe, function(m, dd, br, pr, pre, inl){
+      count++;
+      var body = dd != null ? dd : br != null ? br : pr != null ? pr : inl;
+      var display = dd != null || br != null;
+      var r = pipelineFormula(body, Object.assign({}, opts, {joinLines:display && opts.joinLines !== false}));
+      r.report.forEach(function(item){
+        item.detail = "[block "+count+"] " + item.detail;
+        report.push(item);
+      });
+      if (display) return keep ? ("$\n" + r.out + "\n$") : r.out;
+      return (pre||"") + "$" + r.out + "$";
+    });
+    report.unshift({rule:"Document", detail:count+" math segment"+(count!==1?"s":"")+" found and corrected; prose untouched"});
+    return {out:out, report:report};
+  }
+
+  return {
+    normalizeTypography:normalizeTypography, unicodeToLatex:unicodeToLatex,
+    stripDelimiters:stripDelimiters, stripComments:stripComments, stripLabels:stripLabels,
+    flattenEnvironments:flattenEnvironments, repairTextSpaces:repairTextSpaces,
+    rescueBackslashes:rescueBackslashes, applySubstitutions:applySubstitutions,
+    joinLines:joinLines, proseFusionItalic:proseFusionItalic, proseFusionUpright:proseFusionUpright,
+    detectInput:detectInput, pipelineFormula:pipelineFormula, pipelineProse:pipelineProse,
+    pipelineDocument:pipelineDocument, DEFAULT_SUBS:DEFAULT_SUBS
+  };
+});
+
+</script>
+<script>
+(function(){
+  "use strict";
+  var C = window.CorrigoCore;
+  var $ = function(id){ return document.getElementById(id); };
+  var input=$("input"), output=$("output"), preview=$("preview"),
+      apparatus=$("apparatus"), verdict=$("verdict"), chips=$("chips");
+  var LS_OPTS="corrigo.opts", LS_SUBS="corrigo.subs";
+  var mode = "formula";
+
+  /* ---------- persistence ---------- */
+  function loadState(){
+    try{
+      var o = JSON.parse(localStorage.getItem(LS_OPTS)||"{}");
+      if (o.mode) mode = o.mode;
+      ["o-join","o-unicode","o-rescue","o-dollars","o-upright"].forEach(function(id){
+        if (id in o) $(id).checked = o[id];
+      });
+    }catch(e){}
+    $("subs").value = localStorage.getItem(LS_SUBS) || C.DEFAULT_SUBS;
+  }
+  function saveState(){
+    var o = {mode:mode};
+    ["o-join","o-unicode","o-rescue","o-dollars","o-upright"].forEach(function(id){ o[id]=$(id).checked; });
+    try{ localStorage.setItem(LS_OPTS, JSON.stringify(o)); }catch(e){}
+    try{ localStorage.setItem(LS_SUBS, $("subs").value); }catch(e){}
+  }
+
+  /* ---------- mode ui ---------- */
+  var MODE_HINTS = {formula:"a formula or block of formulas",
+    document:"a whole Markdown document — prose stays untouched",
+    prose:"a mixed sentence of words and math"};
+  function setMode(m){
+    mode = m;
+    ["formula","document","prose"].forEach(function(x){
+      $("m-"+x).setAttribute("aria-pressed", String(x===m));
+    });
+    $("mode-hint").textContent = MODE_HINTS[m];
+    document.querySelectorAll(".opt").forEach(function(el){
+      el.style.display = el.dataset.modes.indexOf(m)>-1 ? "flex" : "none";
+    });
+    saveState(); run();
+  }
+  ["formula","document","prose"].forEach(function(m){
+    $("m-"+m).addEventListener("click", function(){ setMode(m); });
+  });
+
+  /* ---------- conversion ---------- */
+  function opts(){
+    return {
+      joinLines: $("o-join").checked,
+      unicode: $("o-unicode").checked,
+      rescue: $("o-rescue").checked,
+      keepDollars: $("o-dollars").checked,
+      variant: $("o-upright").checked ? "upright" : "italic",
+      subs: $("subs").value
+    };
+  }
+  function convert(text){
+    if (mode==="document") return C.pipelineDocument(text, opts());
+    if (mode==="prose")    return C.pipelineProse(text, opts());
+    return C.pipelineFormula(text, opts());
+  }
+
+  /* ---------- rendering ---------- */
+  function renderPreview(out){
+    if (!out){ preview.innerHTML='<p class="empty">Corrected output renders here.</p>'; verdict.innerHTML=""; return; }
+    if (!window.katex){
+      preview.innerHTML='<p class="empty">KaTeX did not load (offline?) — correction still works; preview and validation are unavailable.</p>';
+      verdict.innerHTML=""; return;
+    }
+    var toRender = out;
+    if (mode==="document"){
+      // render only the math segments for the preview
+      var segs = [];
+      out.replace(/\$\$([\s\S]+?)\$\$|(^|[^$\\])\$([^$\n]+?)\$/g, function(m,dd,pre,inl){
+        segs.push(dd!=null?dd:inl); return m;
+      });
+      toRender = segs.join(" \\\\ ");
+      if (!toRender){ preview.innerHTML='<p class="empty">No math segments found in this document.</p>'; verdict.innerHTML=""; return; }
+    }
+    try{
+      preview.innerHTML = katex.renderToString(toRender, {displayMode:true, throwOnError:false, strict:"ignore"});
+    }catch(e){
+      preview.innerHTML = '<p class="empty">Preview failed: '+e.message+'</p>';
+    }
+    // strict validation, localized
+    var errs = [];
+    try{
+      katex.renderToString(toRender, {displayMode:true, throwOnError:true, strict:false});
+    }catch(e){
+      var chunks = toRender.split(/\\\\/);
+      if (chunks.length>1){
+        chunks.forEach(function(ch,i){
+          try{ katex.renderToString(ch, {displayMode:true, throwOnError:true, strict:false}); }
+          catch(er){ errs.push("line "+(i+1)+": "+er.message.replace(/^KaTeX parse error:\s*/,"")); }
+        });
+      }
+      if (!errs.length) errs.push(e.message.replace(/^KaTeX parse error:\s*/,""));
+    }
+    if (errs.length){
+      verdict.innerHTML = '<div class="errors"><b>KaTeX rejects this</b> — Craft will likely show “invalid equation”:<br><code>'+
+        errs.map(function(x){return x.replace(/</g,"&lt;");}).join("<br>")+'</code></div>';
+    } else {
+      verdict.innerHTML = '<p class="ok">Parses cleanly under KaTeX 0.16.22.</p>';
+    }
+  }
+  function renderApparatus(report){
+    if (!report || !report.length){
+      apparatus.innerHTML = '<p class="app-empty">Nothing needed correcting.</p>'; return;
+    }
+    apparatus.innerHTML = report.map(function(r){
+      return '<div class="app-entry"><span class="app-rule">'+r.rule+
+        '</span><span class="app-detail">'+r.detail.replace(/</g,"&lt;").replace(/\\[a-zA-Z]+(\{[^}]*\})?|\\\\|\\␣/g,
+          function(m){return "<code>"+m+"</code>";})+'</span></div>';
+    }).join("");
+  }
+  function renderChips(text){
+    chips.innerHTML = "";
+    if (!text.trim()) return;
+    var d = C.detectInput(text);
+    function chip(label, fn){
+      var b = document.createElement("button");
+      b.className="chip"; b.textContent=label;
+      b.addEventListener("click", fn);
+      chips.appendChild(b);
+    }
+    if (d.looksDocument && mode!=="document")
+      chip("Looks like a full document — switch mode?", function(){ setMode("document"); });
+    if (d.looksProse && mode==="formula")
+      chip("Mixed words and math — try Prose mode?", function(){ setMode("prose"); });
+    if (d.strippedCmd && !$("o-rescue").checked)
+      chip("Backslashes look stripped — enable Rescue?", function(){ $("o-rescue").checked=true; saveState(); run(); });
+  }
+
+  var timer=null;
+  function run(){
+    var text = input.value;
+    renderChips(text);
+    if (!text.trim()){
+      output.value=""; renderPreview(""); renderApparatus([]); return;
+    }
+    var r = convert(text);
+    output.value = r.out;
+    renderPreview(r.out);
+    renderApparatus(r.report);
+  }
+  function runSoon(){ clearTimeout(timer); timer=setTimeout(run, 220); }
+
+  input.addEventListener("input", runSoon);
+  $("subs").addEventListener("input", function(){ saveState(); runSoon(); });
+  document.querySelectorAll(".opt input").forEach(function(el){
+    el.addEventListener("change", function(){ saveState(); run(); });
+  });
+  $("subs-reset").addEventListener("click", function(){
+    $("subs").value = C.DEFAULT_SUBS; saveState(); run();
+  });
+
+  /* ---------- I/O buttons ---------- */
+  function flash(btn, label){
+    var old = btn.textContent;
+    btn.textContent = label; btn.classList.add("done");
+    setTimeout(function(){ btn.textContent = old; btn.classList.remove("done"); }, 1400);
+  }
+  $("paste").addEventListener("click", function(){
+    if (navigator.clipboard && navigator.clipboard.readText){
+      navigator.clipboard.readText().then(function(t){
+        input.value = t; run(); flash($("paste"),"Pasted");
+      }).catch(function(){ flash($("paste"),"Long-press field"); });
+    } else flash($("paste"),"Long-press field");
+  });
+  $("upload").addEventListener("click", function(){ $("file").click(); });
+  $("file").addEventListener("change", function(){
+    var f = this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){ input.value = rd.result; run(); };
+    rd.readAsText(f);
+    this.value = "";
+  });
+  $("clear").addEventListener("click", function(){ input.value=""; run(); });
+  $("copy").addEventListener("click", function(){
+    var t = output.value; if (!t) return;
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){ flash($("copy"),"Copied"); });
+    } else {
+      output.select(); document.execCommand("copy"); flash($("copy"),"Copied");
+    }
+  });
+  function download(name, content){
+    var blob = new Blob([content], {type:"text/plain;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  }
+  $("save-txt").addEventListener("click", function(){
+    if (output.value) download("corrigo.txt", output.value);
+  });
+  $("save-md").addEventListener("click", function(){
+    if (!output.value) return;
+    var md = (mode==="document") ? output.value : "```\n"+output.value+"\n```\n";
+    download("corrigo.md", md);
+  });
+
+  /* ---------- init ---------- */
+  loadState();
+  setMode(mode);
+})();
+</script>
+</body>
+</html>
