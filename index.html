@@ -376,6 +376,19 @@
       s = s.replace(innerRe, function(_, env, body){
         body = body.trim();
         if (UNWRAP_ENVS[env]){ changed.push(env+" unwrapped"); return body; }
+        // iOS clipboard often eats one backslash of the \\ row separator, leaving \␣.
+        // If a multi-cell body has NO row breaks at all but contains \␣, recover them.
+        if (splitTopLevel(body, "\\\\").length === 1 && /\\ /.test(body)){
+          var rec = 0;
+          var recovered = body.replace(/\\ /g, function(m, off){
+            if (body[off-1] === "\\") return m;
+            rec++; return " \\\\ ";
+          });
+          if (rec){
+            body = recovered;
+            changed.push(env+": no \\\\ row breaks found — interpreted "+rec+" \\\u2423 as mangled row separators (lost backslash) and recovered "+(rec+1)+" rows");
+          }
+        }
         var rows = splitTopLevel(body, "\\\\").map(function(r){
           return r.trim().replace(/^\[\s*-?[\d.]+\s*(pt|em|ex|mm|cm|in|mu)\s*\]\s*/, "");
         }).filter(Boolean);
@@ -406,13 +419,21 @@
   }
 
   /* ---------- 7. \text{} space repair ---------- */
+  function escapeSpacesSmart(str){
+    // escape runs of plain spaces; a space that completes an existing "\ " stays plain
+    return str.replace(/ +/g, function(run, off){
+      var prev = str[off-1];
+      if (prev === "\\") return " " + Array(run.length).join("\\ ");
+      return Array(run.length + 1).join("\\ ");
+    });
+  }
   function repairTextSpaces(s, report){
     var n = 0;
     var out = s.replace(/\\(text|textbf|textit|textrm|textsf|texttt|mathrm)\{([^{}]*)\}/g,
       function(_, cmd, body){
-        if (!/ /.test(body)) return "\\"+cmd+"{"+body+"}";
-        n++;
-        return "\\"+cmd+"{"+body.replace(/ +/g, "\\ ")+"}";
+        var fixed = escapeSpacesSmart(body);
+        if (fixed !== body) n++;
+        return "\\"+cmd+"{"+fixed+"}";
       });
     if (n && report) report.push({rule:"Text spacing", detail:"interior spaces in "+n+" \\text-style block"+(n>1?"s":"")+" escaped as \\␣ (Craft collapses plain spaces)"});
     return out;
@@ -497,7 +518,7 @@
     line = line.replace(/([%#&$])/g, function(m, c, off){
       return (off > 0 && line[off-1] === "\\") ? m : "\\" + c;
     });
-    return line.replace(/ +/g, "\\ ");
+    return escapeSpacesSmart(line);
   }
   var MATHY = /[\\^_=+<>*/|]|^\d|[(){}\[\]]/;
   function tokenIsMath(tok){
@@ -508,6 +529,9 @@
     return false;
   }
   function fuseLineUpright(line){
+    line = line.replace(/\\ /g, function(m, off){
+      return (line[off-1] === "\\") ? m : " ";
+    });
     var toks = line.split(/ +/), pieces = [], textBuf = [];
     function flushText(){
       if (textBuf.length){
@@ -615,7 +639,8 @@
     var inlineCount = 0, flat = [];
     segs.forEach(function(seg){
       if (seg.type === "math"){ flat.push(seg); return; }
-      var lines = seg.text.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+      var stretch = flattenEnvironments(seg.text, report);
+      var lines = stretch.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
       lines.forEach(function(line){
         line = normalizeTypography(line, null);
         if (opts.unicode !== false) line = unicodeToLatex(line, null);
@@ -684,7 +709,7 @@
   }
 
   return {
-    VERSION:"3.2",
+    VERSION:"3.3",
     repairHiddenChars:repairHiddenChars,
     normalizeTypography:normalizeTypography, unicodeToLatex:unicodeToLatex,
     stripDelimiters:stripDelimiters, stripComments:stripComments, stripLabels:stripLabels,
